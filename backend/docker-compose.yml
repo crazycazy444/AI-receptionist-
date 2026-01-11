@@ -1,0 +1,104 @@
+version: '3.8'
+
+services:
+  # AI Receptionist API
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"    # FastAPI
+      - "9090:9090"    # Prometheus metrics
+    environment:
+      - ENVIRONMENT=${ENVIRONMENT:-production}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - SIP_TRUNK=${SIP_TRUNK}
+      - SIP_USERNAME=${SIP_USERNAME}
+      - SIP_PASSWORD=${SIP_PASSWORD}
+      - ELEVEN_API_KEY=${ELEVEN_API_KEY}
+      - ELEVEN_VOICE_ID=${ELEVEN_VOICE_ID}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
+      - TWILIO_PHONE_NUMBER=${TWILIO_PHONE_NUMBER}
+      - CRONOFY_TOKEN=${CRONOFY_TOKEN}
+      - CRONOFY_CLIENT_ID=${CRONOFY_CLIENT_ID}
+      - CRONOFY_CLIENT_SECRET=${CRONOFY_CLIENT_SECRET}
+      - REDIS_URL=redis://redis:6379/0
+      - AWS_REGION=${AWS_REGION:-us-east-1}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - S3_BUCKET=${S3_BUCKET}
+      - QLDB_LEDGER=${QLDB_LEDGER:-ai-receptionist-audit}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY}
+      - CRM_WEBHOOK=${CRM_WEBHOOK}
+      - HUBSPOT_API_KEY=${HUBSPOT_API_KEY}
+      - SALESFORCE_TOKEN=${SALESFORCE_TOKEN}
+      - LOUDNESS_LUFS=${LOUDNESS_LUFS:--18}
+      - MAX_HUMAN_ESCALATION=${MAX_HUMAN_ESCALATION:-12}
+      - HUMAN_PHONE_NUMBER=${HUMAN_PHONE_NUMBER}
+      - VIP_PHONE_NUMBERS=${VIP_PHONE_NUMBERS}
+      - VIP_EXECUTIVE_MOBILE=${VIP_EXECUTIVE_MOBILE}
+      - DEFAULT_LANGUAGE=${DEFAULT_LANGUAGE:-en}
+      - ENABLE_AB_TESTING=${ENABLE_AB_TESTING:-true}
+      - PROMETHEUS_PORT=9090
+      - ENABLE_METRICS=${ENABLE_METRICS:-true}
+    depends_on:
+      - redis
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Redis for race locks and caching
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # Prometheus for metrics collection
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9091:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+    restart: unless-stopped
+
+  # Grafana for metrics visualization
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana-dashboards:/etc/grafana/provisioning/dashboards
+      - ./grafana-datasources:/etc/grafana/provisioning/datasources
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+
+volumes:
+  redis_data:
+  prometheus_data:
+  grafana_data:
