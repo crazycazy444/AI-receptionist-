@@ -79,15 +79,24 @@ ai-receptionist/
    - **Prometheus**: http://localhost:9090
    - **Grafana**: http://localhost:3000 (admin/admin)
 
-### Frontend Setup (Optional)
+### Frontend Setup (Monitoring Dashboard)
+
+The frontend provides a real-time monitoring dashboard for the AI Receptionist backend.
 
 ```bash
-cd frontend
+# From root directory
 npm install
 npm run dev
 ```
 
-Access at http://localhost:3000
+Access the monitoring dashboard at http://localhost:3000
+
+**Note:** The dashboard requires the backend to be running on port 8000 (or set `NEXT_PUBLIC_API_URL` environment variable to point to your backend).
+
+If you see a connection error:
+1. Ensure the backend is running: `cd backend && docker-compose up -d`
+2. Check backend health: `curl http://localhost:8000/health`
+3. Verify the API URL in `.env.local` matches your backend URL
 
 ## Required Services
 
